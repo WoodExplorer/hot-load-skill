@@ -83,13 +83,14 @@ def page_html() -> str:
     }
     body.chat-empty #messages { display: none; }
     body.chat-empty section.chat {
-      grid-template-rows: auto 1fr 1fr;
+      grid-template-rows: auto 1fr;
     }
     body.chat-empty .composer {
-      align-self: start;
+      align-self: center;
       border-top: 0;
       background: transparent;
-      padding-top: 6vh;
+      padding-top: 0;
+      transform: translateY(-6vh);
     }
     body.chat-empty #chatForm {
       max-width: 820px;
@@ -262,7 +263,7 @@ async function refresh() {
         <button class="danger delete-skill" data-skill="${escapeHtml(skill.name)}">Delete</button>
       </div>
       <div class="small">${escapeHtml(skill.description || 'No description')}</div>
-      <div class="small">${skill.has_tools ? 'tools.py present' : 'text only'}</div>
+      <div class="small">${skill.has_tools ? 'scripts present' : 'text only'}</div>
     </div>
   `).join('') : '<div class="small">No skills installed.</div>';
   $('demoSkills').innerHTML = demoSkills.length

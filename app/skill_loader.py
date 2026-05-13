@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import importlib.util
-import sys
 from pathlib import Path
 from textwrap import shorten
-from types import ModuleType
 from typing import Any
 
 import yaml
@@ -49,7 +46,7 @@ def discover_skills(installed_dir: Path) -> list[SkillInfo]:
                 description=description,
                 version=version,
                 path=str(skill_dir),
-                has_tools=(skill_dir / "tools.py").exists(),
+                has_tools=(skill_dir / "scripts").exists(),
                 body_preview=shorten(body.replace("\n", " "), width=180, placeholder="..."),
             )
         )
@@ -69,6 +66,9 @@ def build_skill_prompt(installed_dir: Path) -> tuple[str, list[SkillInfo]]:
                     f"Version: {skill.version or 'n/a'}",
                     "",
                     body,
+                    "",
+                    "If this skill needs additional files, use list_skill_resources and read_skill_reference. "
+                    "If it needs script execution, use run_skill_script. Do not assume reference/script contents before reading them.",
                 ]
             )
         )
@@ -81,35 +81,6 @@ def build_skill_prompt(installed_dir: Path) -> tuple[str, list[SkillInfo]]:
         + "\n\n".join(blocks)
     )
     return prompt, skills
-
-
-def load_skill_tools(installed_dir: Path, *, allow_executable_skills: bool) -> list[Any]:
-    if not allow_executable_skills:
-        return []
-
-    tools: list[Any] = []
-    for skill in discover_skills(installed_dir):
-        tools_py = Path(skill.path) / "tools.py"
-        if not tools_py.exists():
-            continue
-        module = _load_module_from_path(tools_py, module_name=f"skill_{skill.name.replace('-', '_')}_{id(tools_py)}")
-        if not hasattr(module, "get_tools"):
-            raise SkillLoadError(f"{tools_py} must expose get_tools()")
-        skill_tools = module.get_tools()
-        if not isinstance(skill_tools, list):
-            raise SkillLoadError(f"{tools_py}: get_tools() must return a list")
-        tools.extend(skill_tools)
-    return tools
-
-
-def _load_module_from_path(path: Path, module_name: str) -> ModuleType:
-    spec = importlib.util.spec_from_file_location(module_name, path)
-    if spec is None or spec.loader is None:
-        raise SkillLoadError(f"Cannot import {path}")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[module_name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def guess_used_skills(message: str, skills: list[SkillInfo]) -> list[str]:
@@ -148,6 +119,11 @@ def _common_demo_keywords() -> set[str]:
         "字段",
         "汇总",
         "CSV",
+        "资讯",
+        "新闻",
+        "简报",
+        "热点",
+        "Hacker",
     }
 
 

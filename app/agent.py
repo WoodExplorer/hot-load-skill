@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import ast
 import json
 import logging
 from pathlib import Path
@@ -12,7 +11,8 @@ from langchain_openai import ChatOpenAI
 
 from app.models import ToolCallInfo
 from app.settings import Settings
-from app.skill_loader import build_skill_prompt, guess_used_skills, load_skill_tools
+from app.skill_loader import build_skill_prompt, guess_used_skills
+from app.skill_runtime_tools import build_builtin_skill_tools
 
 
 BASE_SYSTEM_PROMPT = """你是 Wormhole Auto Skill Demo 的聊天 Agent。
@@ -28,9 +28,9 @@ class SkillAgent:
         self.installed_dir = installed_dir
         self.settings = settings
         self.skill_prompt, self.skills = build_skill_prompt(installed_dir)
-        self.tools = load_skill_tools(
-            installed_dir,
-            allow_executable_skills=settings.allow_executable_skills,
+        self.tools = build_builtin_skill_tools(
+            self.skills,
+            allow_script_execution=settings.allow_executable_skills,
         )
         self.system_prompt = BASE_SYSTEM_PROMPT + "\n\n" + self.skill_prompt
         self._agent = self._build_agent()
@@ -114,14 +114,6 @@ class SkillAgent:
         used_skills = guess_used_skills(message, self.skills)
         tool_calls: list[ToolCallInfo] = []
 
-        if self.settings.allow_executable_skills and self.tools and any(ch.isdigit() for ch in message):
-            calc_tool = next((tool for tool in self.tools if "calc" in getattr(tool, "name", "").lower()), None)
-            expr = _extract_expression(message)
-            if calc_tool is not None and expr:
-                output = calc_tool.invoke({"expression": expr})
-                tool_calls.append(ToolCallInfo(tool=getattr(calc_tool, "name", "tool"), input=expr, output=str(output)))
-                return f"计算结果是 {output}。", used_skills or ["calculator"], tool_calls
-
         if used_skills:
             return f"我会使用已加载的 Skill：{', '.join(used_skills)}。你问的是：{message}", used_skills, tool_calls
         return "基础聊天正常。当前没有命中已安装 Skill；填入 .env 的模型配置后可以得到真实模型回答。", [], tool_calls
@@ -172,14 +164,6 @@ def _skills_for_tools(tool_calls: list[ToolCallInfo], skills: list[Any]) -> list
         for skill in skills:
             if skill.name.lower().replace("-", "_") in call_name or call_name in skill.name.lower():
                 names.append(skill.name)
+            elif isinstance(call.input, dict) and call.input.get("skill_name") == skill.name:
+                names.append(skill.name)
     return names
-
-
-def _extract_expression(message: str) -> str:
-    allowed = set("0123456789+-*/(). ")
-    expr = "".join(ch for ch in message if ch in allowed).strip()
-    try:
-        ast.parse(expr, mode="eval")
-    except SyntaxError:
-        return ""
-    return expr

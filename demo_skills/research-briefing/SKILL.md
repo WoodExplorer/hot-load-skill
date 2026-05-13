@@ -10,8 +10,8 @@ version: 0.1.0
 
 1. 先判断用户是否需要“最新资讯、技术趋势、开源动态、HN 热点、开发者新闻”。
 2. 如果只是普通解释，不要调用工具。
-3. 如果需要最新条目，调用 `search_hacker_news`。
-4. 如果用户要求“简报、结构化分析、行动建议、给团队看的摘要”，再调用 `read_research_briefing_reference` 读取详细写作模板。
+3. 如果需要最新条目，调用 `list_skill_resources` 查看 scripts，然后用 `run_skill_script` 执行 `search_hacker_news.py`，参数格式为 `{"query":"langgraph agent","limit":5}`。
+4. 如果用户要求“简报、结构化分析、行动建议、给团队看的摘要”，先调用 `read_skill_reference` 读取 `research_brief_template.md`。
 
 回答要求：
 

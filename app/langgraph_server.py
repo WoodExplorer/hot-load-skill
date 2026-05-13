@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 
+from dotenv import dotenv_values
 from langgraph_api.cli import run_server
 
 
@@ -19,6 +20,7 @@ def main() -> None:
 
     with open(args.config, encoding="utf-8") as file:
         config_data = json.load(file)
+    env = _load_env_with_shell_precedence(config_data.get("env"))
 
     kwargs = {}
     if args.runtime_edition == "postgres":
@@ -32,7 +34,7 @@ def main() -> None:
         reload=not args.no_reload,
         graphs=config_data.get("graphs", {}),
         n_jobs_per_worker=args.n_jobs_per_worker,
-        env=config_data.get("env"),
+        env=env,
         auth=config_data.get("auth"),
         http=config_data.get("http"),
         ui=config_data.get("ui"),
@@ -42,6 +44,14 @@ def main() -> None:
         runtime_edition=args.runtime_edition,
         **kwargs,
     )
+
+
+def _load_env_with_shell_precedence(env_file: str | None) -> dict[str, str] | None:
+    if not env_file:
+        return None
+    values = {key: value for key, value in dotenv_values(env_file).items() if value is not None}
+    values.update({key: value for key, value in os.environ.items() if key in values})
+    return values
 
 
 if __name__ == "__main__":

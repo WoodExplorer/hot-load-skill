@@ -26,9 +26,8 @@ Skill 是一个 zip 包，解压后必须包含 `SKILL.md`：
 ```text
 my-skill/
 ├── SKILL.md
-├── tools.py       # 可选，需 ALLOW_EXECUTABLE_SKILLS=true
 ├── references/    # 可选
-├── scripts/       # 可选
+├── scripts/       # 可选，需 ALLOW_EXECUTABLE_SKILLS=true 才能执行
 └── assets/        # 可选
 ```
 
@@ -60,27 +59,19 @@ description: 当用户询问酒店早餐、入住、取消、儿童政策时使�
 当用户询问酒店政策时，参考本 Skill 的说明回答。
 ```
 
-`tools.py` 可选：
+`scripts/` 可选。Worker 不会 import skill 代码；如果需要执行脚本，会通过固定内置工具 `run_skill_script` 以子进程运行 `scripts/*.py`：
 
-```python
-from langchain_core.tools import tool
-
-@tool
-def demo_tool(query: str) -> str:
-    """工具说明，给 Agent 判断何时调用。"""
-    return "result"
-
-def get_tools():
-    return [demo_tool]
+```text
+run_skill_script(skill_name="calculator", relative_path="calculate.py", input_json="{\"expression\":\"37 * 19\"}")
 ```
 
 Demo 里还包含一个更复杂的 `research-briefing` skill：
 
 - `SKILL.md` 只放触发条件和轻量流程。
 - `references/research_brief_template.md` 放详细简报模板，只有需要结构化简报时才通过工具读取。
-- `tools.py` 使用免 key 的 Hacker News Algolia API 查询开发者资讯，并提供读取 reference 的工具。
+- `scripts/search_hacker_news.py` 使用免 key 的 Hacker News Algolia API 查询开发者资讯。Agent 通过固定内置工具执行脚本，不 import skill 代码。
 
-要启用 `tools.py`，需要在 `.env` 设置：
+要启用脚本执行，需要在 `.env` 设置：
 
 ```env
 ALLOW_EXECUTABLE_SKILLS=true
@@ -96,7 +87,7 @@ uv run python scripts/smoke_test.py
 
 ## 安全说明
 
-默认只加载 `SKILL.md` 文本指令，不执行上传代码。若设置 `ALLOW_EXECUTABLE_SKILLS=true`，Worker 会执行上传 Skill 里的 `tools.py`。这是 demo 级能力，不是生产沙箱。
+默认只加载 `SKILL.md` 文本指令和 references，不执行上传脚本。若设置 `ALLOW_EXECUTABLE_SKILLS=true`，Worker 可以通过固定内置工具以子进程运行上传 Skill 里的 `scripts/*.py`。这是 demo 级能力，不是生产沙箱。
 
 TODO：
 - 用容器或受限用户运行 executable skills。
@@ -108,6 +99,7 @@ TODO：
 - `langgraph.json` 声明了一个最小 graph：`app/graph.py:graph`，使项目可以通过 LangGraph API Server 启动。
 - Web/API 通过 `langgraph.json` 的 `http.app` 挂载到 LangGraph API Server 上。
 - 真正的聊天 Agent 在 Worker 子进程里使用 `langchain.agents.create_agent` 构建。LangChain v1 agent 底层构建在 LangGraph 之上，因此 tool 调用和 agent runtime 仍然走 LangGraph 体系。
+- Agent 只注册固定内置工具：列 skill 资源、读取 reference、执行 scripts 子进程。上传的 skill 代码不会被 import。
 - Worker reload、Skill 上传管理、页面 UI 是本 demo 自己实现的，不是 LangGraph 自带能力。
 
 ## LLM 日志
