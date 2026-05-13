@@ -6,9 +6,9 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage, messages_to_dict
 from langchain_openai import ChatOpenAI
-from langgraph.prebuilt import create_react_agent
 
 from app.models import ToolCallInfo
 from app.settings import Settings
@@ -108,7 +108,7 @@ class SkillAgent:
             kwargs["base_url"] = self.settings.openai_base_url
 
         llm = ChatOpenAI(**kwargs)
-        return create_react_agent(llm, self.tools, prompt=self.system_prompt)
+        return create_agent(llm, self.tools, system_prompt=self.system_prompt)
 
     def _fallback_chat(self, message: str) -> tuple[str, list[str], list[ToolCallInfo]]:
         used_skills = guess_used_skills(message, self.skills)

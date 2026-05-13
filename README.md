@@ -74,6 +74,18 @@ def get_tools():
     return [demo_tool]
 ```
 
+Demo 里还包含一个更复杂的 `research-briefing` skill：
+
+- `SKILL.md` 只放触发条件和轻量流程。
+- `references/research_brief_template.md` 放详细简报模板，只有需要结构化简报时才通过工具读取。
+- `tools.py` 使用免 key 的 Hacker News Algolia API 查询开发者资讯，并提供读取 reference 的工具。
+
+要启用 `tools.py`，需要在 `.env` 设置：
+
+```env
+ALLOW_EXECUTABLE_SKILLS=true
+```
+
 ## 测试流程
 
 ```bash
@@ -95,7 +107,7 @@ TODO：
 
 - `langgraph.json` 声明了一个最小 graph：`app/graph.py:graph`，使项目可以通过 LangGraph API Server 启动。
 - Web/API 通过 `langgraph.json` 的 `http.app` 挂载到 LangGraph API Server 上。
-- 真正的聊天 Agent 在 Worker 子进程里使用 `langgraph.prebuilt.create_react_agent` 构建，因此 tool 调用链路走的是 LangGraph prebuilt ReAct agent。
+- 真正的聊天 Agent 在 Worker 子进程里使用 `langchain.agents.create_agent` 构建。LangChain v1 agent 底层构建在 LangGraph 之上，因此 tool 调用和 agent runtime 仍然走 LangGraph 体系。
 - Worker reload、Skill 上传管理、页面 UI 是本 demo 自己实现的，不是 LangGraph 自带能力。
 
 ## LLM 日志
