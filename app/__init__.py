@@ -1,0 +1,1 @@
+"""Wormhole auto skill demo."""

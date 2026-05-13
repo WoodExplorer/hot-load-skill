@@ -1,0 +1,11 @@
+.venv/
+.env
+.idea/
+.langgraph_api/
+dist/*
+!dist/demo_skills/
+!dist/demo_skills/*.zip
+demo_skills/*.zip
+skills/installed/
+__pycache__/
+*.pyc

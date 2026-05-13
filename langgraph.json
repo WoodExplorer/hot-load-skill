@@ -1,0 +1,11 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "agent": "./app/graph.py:graph"
+  },
+  "env": ".env",
+  "http": {
+    "app": "./app/webapp.py:app",
+    "enable_custom_route_auth": false
+  }
+}
