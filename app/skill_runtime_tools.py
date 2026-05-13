@@ -1,13 +1,18 @@
 from __future__ import annotations
 
 import json
+import logging
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 from langchain_core.tools import tool
 
 from app.models import SkillInfo
+
+
+logger = logging.getLogger(__name__)
 
 
 def build_builtin_skill_tools(skills: list[SkillInfo], *, allow_script_execution: bool):
@@ -62,19 +67,74 @@ def _make_run_skill_script_tool(skills: list[SkillInfo], *, allow_script_executi
             return f"Script not found: {relative_path}"
         if script_path.suffix != ".py":
             return "Only .py scripts are supported in this demo."
-        completed = subprocess.run(
-            [sys.executable, str(script_path), input_json],
-            cwd=str(skill_dir),
-            text=True,
-            capture_output=True,
-            timeout=15,
-            check=False,
+        started = time.perf_counter()
+        logger.info(
+            "skill.script.request %s",
+            json.dumps(
+                {
+                    "skill_name": skill_name,
+                    "relative_path": relative_path,
+                    "script_path": str(script_path),
+                    "input_json": input_json,
+                },
+                ensure_ascii=False,
+            ),
+        )
+        try:
+            completed = subprocess.run(
+                [sys.executable, str(script_path), input_json],
+                cwd=str(skill_dir),
+                text=True,
+                capture_output=True,
+                timeout=15,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+            logger.warning(
+                "skill.script.timeout %s",
+                json.dumps(
+                    {
+                        "skill_name": skill_name,
+                        "relative_path": relative_path,
+                        "script_path": str(script_path),
+                        "elapsed_ms": elapsed_ms,
+                        "timeout_seconds": 15,
+                    },
+                    ensure_ascii=False,
+                ),
+            )
+            return json.dumps(
+                {
+                    "returncode": None,
+                    "stdout": exc.stdout or "",
+                    "stderr": exc.stderr or "Script timed out.",
+                    "elapsed_ms": elapsed_ms,
+                },
+                ensure_ascii=False,
+            )
+        elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+        logger.info(
+            "skill.script.response %s",
+            json.dumps(
+                {
+                    "skill_name": skill_name,
+                    "relative_path": relative_path,
+                    "script_path": str(script_path),
+                    "returncode": completed.returncode,
+                    "stdout": completed.stdout,
+                    "stderr": completed.stderr,
+                    "elapsed_ms": elapsed_ms,
+                },
+                ensure_ascii=False,
+            ),
         )
         return json.dumps(
             {
                 "returncode": completed.returncode,
                 "stdout": completed.stdout,
                 "stderr": completed.stderr,
+                "elapsed_ms": elapsed_ms,
             },
             ensure_ascii=False,
         )
